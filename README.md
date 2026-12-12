@@ -12,8 +12,12 @@ and restarting.
 
 This plugin turns provider choice into a list in Settings:
 
-- **several providers at once** — a search walks the list top to bottom until one
-  answers; order is changed with two buttons and applies immediately;
+- **search strategy** — by default `searchStrategy: fallback` walks the list until one
+  provider answers. Set `searchStrategy: fanout` in the plugin config to send the same
+  query to every available search-enabled entry (each may bill separately). Results
+  alternate in list order, skipping duplicate URLs, up to `maxResults` or 12 by default.
+  `fanoutTimeoutMs` (default 8000) bounds the wait; successful results survive partial
+  failures. Page retrieval still uses the ordered fallback list;
 - **separate permissions** — search only, page retrieval only, or both; a type with no
   page endpoint cannot be given that permission at all;
 - **keys in the standard place** — in the DSH credentials store, not in the

@@ -92,6 +92,8 @@ const ProviderConfigSchema = z.object({
 })
 
 export const Config = z.object({
+  searchStrategy: z.union(['fallback', 'fanout']).default('fallback'),
+  fanoutTimeoutMs: z.number().step(1).min(1000).max(60000).default(8000),
   providers: z.array(ProviderConfigSchema).default([]).volatile(),
 })
 
@@ -1250,7 +1252,55 @@ export function createProvider(config, credentials, options) {
   return provider
 }
 
-export function createSearchAggregator(source, { deduplicate = true } = {}) {
+// A single deadline bounds the whole fan-out, even for clients ignoring abort.
+async function fanoutSearch(providers, request, signal, timeoutMs, deduplicate) {
+  const aborted = () => new WebError('Search aborted', 'WEB_ABORTED')
+  if (signal?.aborted) throw aborted()
+  const active = providers.filter(p => p.enabled !== false && p.useSearch !== false && p.available())
+  if (!active.length) throw new WebError('No enabled web search provider is available.', 'WEB_PROVIDER_UNAVAILABLE')
+  const controller = new AbortController()
+  const cancel = () => controller.abort(aborted())
+  signal?.addEventListener('abort', cancel, { once: true })
+  const timer = setTimeout(() => controller.abort(new WebError('Search timed out', 'WEB_PROVIDER_ERROR')), timeoutMs)
+  const deadline = new Promise((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })
+  })
+  try {
+    const settled = await Promise.allSettled(active.map(async provider => {
+      const result = await Promise.race([deadline, provider.search(request, controller.signal)])
+      if (!Array.isArray(result?.sources)) throw new WebError('Invalid search response', 'WEB_PROVIDER_ERROR')
+      return result
+    }))
+    if (signal?.aborted) throw aborted()
+    const results = settled.filter(item => item.status === 'fulfilled').map(item => item.value)
+    if (!results.length) throw settled[0].reason
+
+    // Take one result per provider per round, independent of response timing.
+    const sources = []
+    const seen = new Set()
+    const limit = request.maxResults ?? 12
+    const longest = Math.max(...results.map(result => result.sources.length))
+    for (let rank = 0; rank < longest; rank++) {
+      for (const result of results) {
+        const source = result.sources[rank]
+        if (!source?.url) continue
+        // URL normalizes the host but preserves case-sensitive paths and queries.
+        let key = source.url
+        try { key = new URL(key).href } catch { /* keep the original identifier */ }
+        if (deduplicate && seen.has(key)) continue
+        seen.add(key)
+        if (sources.length >= limit) return { sources, truncated: true }
+        sources.push(source)
+      }
+    }
+    return { sources, truncated: results.some(result => result.truncated) }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+
+export function createSearchAggregator(source, { deduplicate = true, searchStrategy = 'fallback', fanoutTimeoutMs = 8000 } = {}) {
   // `source` may be a function: the provider list and its order are configuration,
   // so they are read per call rather than captured when the plugin starts.
   const read = typeof source === 'function' ? source : () => source
@@ -1258,6 +1308,7 @@ export function createSearchAggregator(source, { deduplicate = true } = {}) {
     id: 'dsh-websearch',
     available: () => read().some(provider => provider.enabled !== false && provider.available()),
     async search(request, signal) {
+      if (searchStrategy === 'fanout') return fanoutSearch(read(), request, signal, fanoutTimeoutMs, deduplicate)
       let firstError
       const seen = new Set()
       for (const provider of read()) {
@@ -1970,7 +2021,10 @@ export function apply(ctx, config = {}) {
       runtimeState.step = 'services resolved'
       let dispose
       try {
-        dispose = scoped.web.registerSearchProvider(createSearchAggregator(liveProviders))
+        dispose = scoped.web.registerSearchProvider(createSearchAggregator(liveProviders, {
+          searchStrategy: config.searchStrategy,
+          fanoutTimeoutMs: config.fanoutTimeoutMs,
+        }))
       } catch (error) {
         runtimeState.registered = false
         runtimeState.reason = `registerSearchProvider failed: ${String(error?.message ?? error)}`
