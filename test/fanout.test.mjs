@@ -59,6 +59,6 @@ test('all failures preserve first configured error; no eligible backend is unava
 })
 
 test('schema defaults to fallback and accepts fanout', () => {
-  assert.equal(Config({}).searchStrategy, 'fallback')
-  assert.equal(Config({ searchStrategy: 'fanout' }).searchStrategy, 'fanout')
+  assert.equal(Config({}).searchStrategy.get(), 'fallback')
+  assert.equal(Config({ searchStrategy: 'fanout' }).searchStrategy.get(), 'fanout')
 })

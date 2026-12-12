@@ -92,7 +92,7 @@ const ProviderConfigSchema = z.object({
 })
 
 export const Config = z.object({
-  searchStrategy: z.union(['fallback', 'fanout']).default('fallback'),
+  searchStrategy: z.union(['fallback', 'fanout']).default('fallback').volatile(),
   fanoutTimeoutMs: z.number().step(1).min(1000).max(60000).default(8000),
   providers: z.array(ProviderConfigSchema).default([]).volatile(),
 })
@@ -1308,7 +1308,8 @@ export function createSearchAggregator(source, { deduplicate = true, searchStrat
     id: 'dsh-websearch',
     available: () => read().some(provider => provider.enabled !== false && provider.available()),
     async search(request, signal) {
-      if (searchStrategy === 'fanout') return fanoutSearch(read(), request, signal, fanoutTimeoutMs, deduplicate)
+      const strategy = searchStrategy?.get?.() ?? searchStrategy
+      if (strategy === 'fanout') return fanoutSearch(read(), request, signal, fanoutTimeoutMs, deduplicate)
       let firstError
       const seen = new Set()
       for (const provider of read()) {
@@ -1740,6 +1741,7 @@ export function createProviderHandler(settings, credentials = null) {
         return json(response, 200, {
           providers: view,
           searchProvider: selectedSearchProvider(),
+          searchStrategy: settings.describe().find(entry => String(entry.ns) === SETTINGS_NAMESPACE)?.value?.searchStrategy ?? 'fallback',
           providerId: SEARCH_PROVIDER_ID,
           registered: runtimeState.registered,
           reason: runtimeState.reason,
@@ -1753,6 +1755,14 @@ export function createProviderHandler(settings, credentials = null) {
       const providers = read()
       const action = String(body.action ?? '')
 
+      if (action === 'strategy') {
+        const { searchStrategy } = body
+        if (searchStrategy !== 'fallback' && searchStrategy !== 'fanout') {
+          return json(response, 400, { error: 'Invalid search strategy' })
+        }
+        await settings.update(SETTINGS_NAMESPACE, { searchStrategy })
+        return json(response, 200, { searchStrategy })
+      }
       if (action === 'add') {
         const draft = body.draft ?? {}
         const type = String(draft.type ?? 'exa')

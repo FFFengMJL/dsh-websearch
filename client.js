@@ -36,7 +36,11 @@ var import_jsx_runtime = require("react/jsx-runtime");
 var NS = "dsh-websearch";
 var en = {
   "nav.title": "Web search",
-  "help.list": "Add the providers you need to the list below. A search walks them from top to bottom until they run out or a result is found.",
+  "help.list": "Add providers below. Order sets priority for search and page retrieval.",
+  "strategy.label": "Search strategy",
+  "strategy.fallback": "Sequential (fallback)",
+  "strategy.fanout": "Parallel (Fan-out)",
+  "strategy.help": "Sequential stops at the first success. Fan-out sends the query to every available search provider and merges results. Each may charge separately. Saves automatically; page retrieval stays sequential.",
   "help.registration": "Registering makes this aggregator the active provider. If something here breaks, unregister: DSH falls back to its built-in providers and nothing is deleted.",
   "page.register": "Register",
   "page.unregister": "Unregister",
@@ -99,7 +103,11 @@ var en = {
 };
 var ru = {
   "nav.title": "\u0412\u0435\u0431-\u043F\u043E\u0438\u0441\u043A",
-  "help.list": "\u0414\u043E\u0431\u0430\u0432\u044C\u0442\u0435 \u043D\u0443\u0436\u043D\u043E\u0433\u043E \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u0430 \u0432 \u0441\u043F\u0438\u0441\u043E\u043A \u043D\u0438\u0436\u0435. \u041F\u0440\u0438 \u0440\u0430\u0431\u043E\u0442\u0435 \u043F\u043E\u0438\u0441\u043A \u0431\u0443\u0434\u0435\u0442 \u043F\u0435\u0440\u0435\u0431\u0438\u0440\u0430\u0442\u044C \u0438\u0445 \u0441\u0432\u0435\u0440\u0445\u0443 \u0432\u043D\u0438\u0437, \u043F\u043E\u043A\u0430 \u043E\u043D\u0438 \u043D\u0435 \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u044E\u0442\u0441\u044F \u0438\u043B\u0438 \u043D\u0435 \u0431\u0443\u0434\u0435\u0442 \u0434\u043E\u0441\u0442\u0438\u0433\u043D\u0443\u0442 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442.",
+  "help.list": "\u0414\u043E\u0431\u0430\u0432\u044C\u0442\u0435 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u043E\u0432 \u043D\u0438\u0436\u0435 \u0432 \u043F\u043E\u0440\u044F\u0434\u043A\u0435 \u043F\u0440\u0438\u043E\u0440\u0438\u0442\u0435\u0442\u0430.",
+  "strategy.label": "\u0421\u0442\u0440\u0430\u0442\u0435\u0433\u0438\u044F \u043F\u043E\u0438\u0441\u043A\u0430",
+  "strategy.fallback": "\u041F\u043E\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u043D\u043E",
+  "strategy.fanout": "\u041F\u0430\u0440\u0430\u043B\u043B\u0435\u043B\u044C\u043D\u043E (Fan-out)",
+  "strategy.help": "\u041F\u043E \u043E\u0447\u0435\u0440\u0435\u0434\u0438 \u2014 \u0434\u043E \u043F\u0435\u0440\u0432\u043E\u0433\u043E \u0443\u0441\u043F\u0435\u0445\u0430. Fan-out \u043E\u0431\u044A\u0435\u0434\u0438\u043D\u044F\u0435\u0442 \u043E\u0442\u0432\u0435\u0442\u044B \u0432\u0441\u0435\u0445 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u043F\u043E\u0438\u0441\u043A\u043E\u0432\u044B\u0445 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u0432. \u041A\u0430\u0436\u0434\u044B\u0439 \u043C\u043E\u0436\u0435\u0442 \u0432\u0437\u0438\u043C\u0430\u0442\u044C \u043F\u043B\u0430\u0442\u0443. \u0412\u044B\u0431\u043E\u0440 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438. \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u043D\u043E\u0439.",
   "help.registration": "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0434\u0435\u043B\u0430\u0435\u0442 \u0430\u0433\u0440\u0435\u0433\u0430\u0442\u043E\u0440 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u043C. \u0415\u0441\u043B\u0438 \u0437\u0434\u0435\u0441\u044C \u0447\u0442\u043E-\u0442\u043E \u0441\u043B\u043E\u043C\u0430\u0435\u0442\u0441\u044F \u2014 \u043E\u0442\u0437\u043E\u0432\u0438\u0442\u0435 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E: DSH \u0432\u0435\u0440\u043D\u0451\u0442\u0441\u044F \u043A \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u043C \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u0430\u043C, \u043D\u0438\u0447\u0435\u0433\u043E \u0443\u0434\u0430\u043B\u044F\u0442\u044C \u043D\u0435 \u043D\u0443\u0436\u043D\u043E.",
   "page.register": "\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C",
   "page.unregister": "\u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E",
@@ -162,7 +170,11 @@ var ru = {
 };
 var zh = {
   "nav.title": "\u7F51\u7EDC\u641C\u7D22",
-  "help.list": "\u5C06\u9700\u8981\u7684\u63D0\u4F9B\u65B9\u52A0\u5165\u4E0B\u9762\u7684\u5217\u8868\u3002\u641C\u7D22\u65F6\u6309\u4ECE\u4E0A\u5230\u4E0B\u7684\u987A\u5E8F\u4F9D\u6B21\u5C1D\u8BD5\uFF0C\u76F4\u5230\u7528\u5C3D\u6216\u5F97\u5230\u7ED3\u679C\u3002",
+  "help.list": "\u5728\u4E0B\u65B9\u6DFB\u52A0\u670D\u52A1\u5546\uFF0C\u5217\u8868\u987A\u5E8F\u51B3\u5B9A\u641C\u7D22\u548C\u6293\u53D6\u7684\u4F18\u5148\u7EA7\u3002",
+  "strategy.label": "\u641C\u7D22\u7B56\u7565",
+  "strategy.fallback": "\u987A\u5E8F\u641C\u7D22\uFF08\u5931\u8D25\u540E\u5207\u6362\uFF09",
+  "strategy.fanout": "\u5E76\u53D1\u805A\u5408\uFF08Fan-out\uFF09",
+  "strategy.help": "\u987A\u5E8F\u641C\u7D22\u5728\u9996\u6B21\u6210\u529F\u540E\u505C\u6B62\u3002\u5E76\u53D1\u805A\u5408\u4F1A\u5C06\u540C\u4E00\u67E5\u8BE2\u53D1\u7ED9\u6240\u6709\u53EF\u7528\u7684\u641C\u7D22\u670D\u52A1\u5546\uFF0C\u5408\u5E76\u53BB\u91CD\uFF0C\u5404\u5BB6\u53EF\u80FD\u5206\u522B\u8BA1\u8D39\u3002\u5207\u6362\u540E\u81EA\u52A8\u4FDD\u5B58\uFF0C\u7F51\u9875\u6293\u53D6\u4ECD\u6309\u987A\u5E8F\u6267\u884C\u3002",
   "help.registration": "\u6CE8\u518C\u540E\u672C\u805A\u5408\u5668\u6210\u4E3A\u6D3B\u52A8\u63D0\u4F9B\u65B9\u3002\u82E5\u6B64\u5904\u51FA\u95EE\u9898\uFF0C\u8BF7\u64A4\u9500\u6CE8\u518C\uFF1ADSH \u4F1A\u56DE\u9000\u5230\u5185\u7F6E\u63D0\u4F9B\u65B9\uFF0C\u4E0D\u4F1A\u5220\u9664\u4EFB\u4F55\u5185\u5BB9\u3002",
   "page.register": "\u6CE8\u518C",
   "page.unregister": "\u64A4\u9500\u6CE8\u518C",
@@ -419,8 +431,10 @@ function WebSearchPageInner(props) {
   const [error, setError] = (0, import_react.useState)(null);
   const [loading, setLoading] = (0, import_react.useState)(true);
   const [active, setActive] = (0, import_react.useState)("");
+  const [strategy, setStrategy] = (0, import_react.useState)(null);
   const apply2 = (payload) => {
     if (Array.isArray(payload?.providers)) setProviders(payload.providers);
+    if (["fanout", "fallback"].includes(payload?.searchStrategy)) setStrategy(payload.searchStrategy);
     if (typeof payload?.searchProvider === "string") setActive(payload.searchProvider);
   };
   const run = async (work) => {
@@ -622,7 +636,26 @@ function WebSearchPageInner(props) {
               children: t("page.register")
             })
           ] }),
-          (0, import_jsx_runtime.jsx)("p", { style: styles.helpText, children: t("help.registration") })
+          (0, import_jsx_runtime.jsx)("p", { style: styles.helpText, children: t("help.registration") }),
+          (0, import_jsx_runtime.jsxs)("label", { style: styles.statusRow, children: [
+            (0, import_jsx_runtime.jsx)("span", { children: t("strategy.label") }),
+            (0, import_jsx_runtime.jsxs)("select", {
+              className: "dws-field",
+              style: { width: "auto" },
+              disabled: busy || !strategy,
+              value: strategy ?? "",
+              onChange: (event) => {
+                const searchStrategy = event.target.value;
+                run(() => call("/providers", { action: "strategy", searchStrategy }));
+              },
+              children: [
+                !strategy && (0, import_jsx_runtime.jsx)("option", { value: "", children: "\u2014" }),
+                (0, import_jsx_runtime.jsx)("option", { value: "fallback", children: t("strategy.fallback") }),
+                (0, import_jsx_runtime.jsx)("option", { value: "fanout", children: t("strategy.fanout") })
+              ]
+            })
+          ] }),
+          (0, import_jsx_runtime.jsx)("p", { style: styles.helpText, children: t("strategy.help") })
         ]
       }) })
     ] }),

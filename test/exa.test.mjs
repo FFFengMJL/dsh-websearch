@@ -99,6 +99,30 @@ function callHandler(handler, {
   return handler(request, response).then(() => response)
 }
 
+test('strategy changes persist independently and affect the next search', async () => {
+  const { createProviderHandler, createSearchAggregator } = await import('../index.mjs')
+  const state = { providers: [], searchStrategy: 'fanout' }
+  const handler = createProviderHandler({
+    describe: () => [{ ns: 'dsh-websearch', value: state }],
+    update: async (ns, patch) => {
+      assert.equal(ns, 'dsh-websearch')
+      assert.deepEqual(Object.keys(patch), ['searchStrategy'])
+      Object.assign(state, patch)
+    },
+  })
+  const providers = ['a', 'b'].map(id => ({ available: () => true, search: async () => ({ sources: [{ url: `https://${id}.example` }] }) }))
+  const live = createSearchAggregator(providers, { searchStrategy: { get: () => state.searchStrategy } })
+  const change = searchStrategy => callHandler(handler, { body: { action: 'strategy', searchStrategy } })
+  for (const strategy of ['fallback', 'fanout']) {
+    assert.equal((await change(strategy)).status, 200)
+    const response = await callHandler(handler, { method: 'GET', url: '/__ws/state' })
+    assert.equal(response.payload.searchStrategy, strategy)
+    assert.equal((await live.search({ query: 'sample' })).sources.length, strategy === 'fallback' ? 1 : 2)
+  }
+  assert.equal((await change('invalid')).status, 400)
+  assert.equal(state.searchStrategy, 'fanout')
+})
+
 test('keeps stored keys through move, toggle and delete', async () => {
   const { createProviderHandler } = await import('../index.mjs')
   const settings = fakeSettings([

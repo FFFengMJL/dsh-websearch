@@ -9,7 +9,11 @@ export const NS = 'dsh-websearch'
 
 export const en = {
   'nav.title': 'Web search',
-  'help.list': 'Add the providers you need to the list below. A search walks them from top to bottom until they run out or a result is found.',
+  'help.list': 'Add providers below. Order sets priority for search and page retrieval.',
+  'strategy.label': 'Search strategy',
+  'strategy.fallback': 'Sequential (fallback)',
+  'strategy.fanout': 'Parallel (Fan-out)',
+  'strategy.help': 'Sequential stops at the first success. Fan-out sends the query to every available search provider and merges results. Each may charge separately. Saves automatically; page retrieval stays sequential.',
   'help.registration': 'Registering makes this aggregator the active provider. If something here breaks, unregister: DSH falls back to its built-in providers and nothing is deleted.',
   'page.register': 'Register',
   'page.unregister': 'Unregister',
@@ -73,7 +77,11 @@ export const en = {
 
 export const ru = {
   'nav.title': 'Веб-поиск',
-  'help.list': 'Добавьте нужного провайдера в список ниже. При работе поиск будет перебирать их сверху вниз, пока они не исчерпаются или не будет достигнут результат.',
+  'help.list': 'Добавьте провайдеров ниже в порядке приоритета.',
+  'strategy.label': 'Стратегия поиска',
+  'strategy.fallback': 'Последовательно',
+  'strategy.fanout': 'Параллельно (Fan-out)',
+  'strategy.help': 'По очереди — до первого успеха. Fan-out объединяет ответы всех доступных поисковых сервисов. Каждый может взимать плату. Выбор сохраняется автоматически. Загрузка страниц остаётся последовательной.',
   'help.registration': 'Регистрация делает агрегатор активным. Если здесь что-то сломается — отзовите регистрацию: DSH вернётся к встроенным провайдерам, ничего удалять не нужно.',
   'page.register': 'Зарегистрировать',
   'page.unregister': 'Отозвать регистрацию',
@@ -137,7 +145,11 @@ export const ru = {
 
 export const zh = {
   'nav.title': '网络搜索',
-  'help.list': '将需要的提供方加入下面的列表。搜索时按从上到下的顺序依次尝试，直到用尽或得到结果。',
+  'help.list': '在下方添加服务商，列表顺序决定搜索和抓取的优先级。',
+  'strategy.label': '搜索策略',
+  'strategy.fallback': '顺序搜索（失败后切换）',
+  'strategy.fanout': '并发聚合（Fan-out）',
+  'strategy.help': '顺序搜索在首次成功后停止。并发聚合会将同一查询发给所有可用的搜索服务商，合并去重，各家可能分别计费。切换后自动保存，网页抓取仍按顺序执行。',
   'help.registration': '注册后本聚合器成为活动提供方。若此处出问题，请撤销注册：DSH 会回退到内置提供方，不会删除任何内容。',
   'page.register': '注册',
   'page.unregister': '撤销注册',

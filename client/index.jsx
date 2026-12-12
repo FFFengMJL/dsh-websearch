@@ -271,9 +271,11 @@ function WebSearchPageInner(props) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [active, setActive] = useState('')
+  const [strategy, setStrategy] = useState(null)
 
   const apply = payload => {
     if (Array.isArray(payload?.providers)) setProviders(payload.providers)
+    if (['fanout', 'fallback'].includes(payload?.searchStrategy)) setStrategy(payload.searchStrategy)
     if (typeof payload?.searchProvider === 'string') setActive(payload.searchProvider)
   }
 
@@ -520,6 +522,23 @@ function WebSearchPageInner(props) {
               }),
           ] }),
           jsx('p', { style: styles.helpText, children: t('help.registration') }),
+          jsxs('label', { style: styles.statusRow, children: [
+            jsx('span', { children: t('strategy.label') }),
+            jsxs('select', {
+              className: 'dws-field', style: { width: 'auto' },
+              disabled: busy || !strategy, value: strategy ?? '',
+              onChange: event => {
+                const searchStrategy = event.target.value
+                run(() => call('/providers', { action: 'strategy', searchStrategy }))
+              },
+              children: [
+                !strategy && jsx('option', { value: '', children: '—' }),
+                jsx('option', { value: 'fallback', children: t('strategy.fallback') }),
+                jsx('option', { value: 'fanout', children: t('strategy.fanout') }),
+              ],
+            }),
+          ] }),
+          jsx('p', { style: styles.helpText, children: t('strategy.help') }),
         ],
       }) }),
     ] }),
