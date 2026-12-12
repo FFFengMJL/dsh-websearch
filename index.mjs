@@ -69,6 +69,56 @@ export const SERPER_SEARCH_URL = 'https://google.serper.dev/search'
 export const SERPER_DEFAULT_COUNT = 5
 export const INTERNAL_PROVIDER_ID = 'internal'
 
+const defaultEndpointsByType = {
+  exa: { search: EXA_SEARCH_URL, fetch: EXA_CONTENTS_URL },
+  deepseek: { search: `${DEEPSEEK_BASE_URL}/search`, fetch: DEEPSEEK_FETCH_URL },
+  openai: { search: OPENAI_RESPONSES_URL },
+  jina: { search: JINA_SEARCH_URL, fetch: JINA_READER_URL },
+  perplexity: { search: `${PERPLEXITY_BASE_URL}/v1/agent` },
+  tavily: { search: `${TAVILY_BASE_URL}/search`, fetch: `${TAVILY_BASE_URL}/extract` },
+  firecrawl: { search: `${FIRECRAWL_BASE_URL}/v2/search`, fetch: `${FIRECRAWL_BASE_URL}/v2/scrape` },
+  brave: { search: BRAVE_SEARCH_URL },
+  serper: { search: SERPER_SEARCH_URL },
+}
+
+function invalidEndpoint() {
+  // Never include a submitted URL in the error: it could contain credentials.
+  return Object.assign(new TypeError('Invalid API endpoint'), { code: 'invalid-endpoint' })
+}
+
+function checkedEndpoint(value) {
+  if (typeof value !== 'string') throw invalidEndpoint()
+  const raw = value.trim()
+  if (!raw) return ''
+  if (!/^https?:\/\/[^/]/i.test(raw) || /[?#\\\s\x00-\x1f]/.test(raw)) throw invalidEndpoint()
+  const url = URL.parse(raw)
+  if (!url || url.username || url.password || raw.split('/')[2].includes('@')) throw invalidEndpoint()
+  if (url.protocol === 'http:' && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(url.hostname)) throw invalidEndpoint()
+  return raw
+}
+
+// Preserve older baseUrl and Exa contents settings when the editor switches to
+// full URLs. Jina still appends the query / target URL as a path segment.
+function providerEndpoints(type, config) {
+  const defaults = defaultEndpointsByType[type]
+  const base = String(config.baseUrl ?? '').trim()
+  const root = base.replace(/\/+$/, '')
+  let search = config.endpoints?.search?.trim() || ''
+  let fetch = config.endpoints?.fetch?.trim() || ''
+  if (type === 'exa') fetch ||= config.endpoints?.contents?.trim() || ''
+  else if (type === 'deepseek') {
+    if (!search && root) search = `${root}/search`
+    else if (/\/v1\/tools\/*$/.test(search)) search = `${search.replace(/\/+$/, '')}/search`
+  } else if (type === 'perplexity' && root) search ||= root.endsWith('/v1') ? `${root}/agent` : `${root}/v1/agent`
+  else if ((type === 'tavily' || type === 'firecrawl') && root) {
+    search ||= root + new URL(defaults.search).pathname
+    fetch ||= root + new URL(defaults.fetch).pathname
+  } else search ||= base
+  const endpoints = { search: checkedEndpoint(search) || defaults.search }
+  if (defaults.fetch) endpoints.fetch = checkedEndpoint(fetch) || defaults.fetch
+  return endpoints
+}
+
 const ProviderConfigSchema = z.object({
   id: z.string().default('h-new00').hidden().disabled(),
   type: z.string().default('exa').hidden(),
@@ -82,7 +132,11 @@ const ProviderConfigSchema = z.object({
   useSearch: z.boolean().default(true),
   /** Whether this entry may serve `web_fetch`. */
   useFetch: z.boolean().default(true),
-  endpoints: z.object({ search: z.string().default('').hidden().disabled() }).default({}).hidden().disabled(),
+  endpoints: z.object({
+    search: z.string().default(''),
+    fetch: z.string().default(''),
+    contents: z.string().default(''), // legacy Exa alias
+  }).default({}).hidden().disabled(),
   throttle: z.object({
     requests: z.number().step(1).min(1).default(20).hidden().disabled(),
     windowSeconds: z.number().step(1).min(1).default(60).hidden().disabled(),
@@ -124,10 +178,7 @@ export function makeCredentialRef(type, id) {
 export function createExaProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('exa', id))
-  // The schema default for `endpoints.search` is an empty string, so `??` never
-  // falls back and the request would be sent to "". Treat blank as "use the default".
-  const endpoint = String(config.endpoints?.search ?? '').trim() || EXA_SEARCH_URL
-  const contentsEndpoint = String(config.endpoints?.contents ?? '').trim() || EXA_CONTENTS_URL
+  const { search: endpoint, fetch: contentsEndpoint } = providerEndpoints('exa', config)
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
   return {
@@ -273,8 +324,7 @@ export function mapDeepseekResponse(payload) {
 export function createDeepseekProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('deepseek', id))
-  const base = String(config.baseUrl ?? config.endpoints?.search ?? '').trim() || DEEPSEEK_BASE_URL
-  const endpoint = `${base.replace(/\/+$/, '')}/search`
+  const { search: endpoint, fetch: fetchEndpoint } = providerEndpoints('deepseek', config)
   const count = Number.isInteger(config.count) && config.count > 0 ? config.count : DEEPSEEK_DEFAULT_COUNT
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
@@ -350,7 +400,6 @@ export function createDeepseekProvider(config, credentials, { fetchFn = fetch } 
       if (!apiKey) {
         throw new WebError(`DeepSeek fetch has no API key for "${ref}"`, 'WEB_PROVIDER_CREDENTIAL_MISSING')
       }
-      const fetchEndpoint = String(config.endpoints?.fetch ?? '').trim() || DEEPSEEK_FETCH_URL
       let response
       try {
         response = await fetchFn(fetchEndpoint, {
@@ -458,7 +507,7 @@ export function mapOpenaiResponse(payload) {
 export function createOpenaiProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('openai', id))
-  const endpoint = String(config.baseUrl ?? '').trim() || OPENAI_RESPONSES_URL
+  const { search: endpoint } = providerEndpoints('openai', config)
   const model = String(config.model ?? '').trim() || OPENAI_DEFAULT_MODEL
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
@@ -538,8 +587,9 @@ export function createOpenaiProvider(config, credentials, { fetchFn = fetch } = 
 export function createJinaProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('jina', id))
-  const searchBase = (String(config.baseUrl ?? config.endpoints?.search ?? '').trim() || JINA_SEARCH_URL).replace(/\/+$/, '')
-  const readerBase = (String(config.endpoints?.fetch ?? '').trim() || JINA_READER_URL).replace(/\/+$/, '')
+  const endpoints = providerEndpoints('jina', config)
+  const searchBase = endpoints.search.replace(/\/+$/, '')
+  const readerBase = endpoints.fetch.replace(/\/+$/, '')
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
   const apiKeyOf = async () => {
@@ -705,8 +755,7 @@ export function mapPerplexityResponse(payload) {
 export function createPerplexityProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('perplexity', id))
-  const base = (String(config.baseUrl ?? '').trim() || PERPLEXITY_BASE_URL).replace(/\/+$/, '')
-  const endpoint = base.endsWith('/v1') ? `${base}/agent` : `${base}/v1/agent`
+  const { search: endpoint } = providerEndpoints('perplexity', config)
   const model = String(config.model ?? '').trim() || PERPLEXITY_DEFAULT_MODEL
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
@@ -811,7 +860,7 @@ export function mapTavilyResponse(payload) {
 export function createTavilyProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('tavily', id))
-  const base = (String(config.baseUrl ?? '').trim() || TAVILY_BASE_URL).replace(/\/+$/, '')
+  const endpoints = providerEndpoints('tavily', config)
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
   const apiKeyOf = async () => {
@@ -827,7 +876,7 @@ export function createTavilyProvider(config, credentials, { fetchFn = fetch } = 
     }
     let response
     try {
-      response = await fetchFn(`${base}${path}`, {
+      response = await fetchFn(endpoints[path], {
         method: 'POST',
         redirect: 'error',
         headers: {
@@ -864,7 +913,7 @@ export function createTavilyProvider(config, credentials, { fetchFn = fetch } = 
     async search(request, signal) {
       const query = String(request.query ?? '').trim()
       if (!query) return { sources: [], truncated: false }
-      const payload = await call('/search', {
+      const payload = await call('search', {
         query,
         max_results: Number(request.maxResults) > 0 ? Number(request.maxResults) : TAVILY_DEFAULT_MAX_RESULTS,
       }, signal)
@@ -875,7 +924,7 @@ export function createTavilyProvider(config, credentials, { fetchFn = fetch } = 
       if (!/^https?:\/\//i.test(url)) {
         throw new WebError(`Tavily fetch needs an http(s) URL, got ${JSON.stringify(url)}`, 'WEB_INVALID_URL')
       }
-      const payload = await call('/extract', { urls: [url], format: 'markdown' }, signal)
+      const payload = await call('fetch', { urls: [url], format: 'markdown' }, signal)
       const failed = Array.isArray(payload?.failed_results) ? payload.failed_results[0] : undefined
       if (failed !== undefined) {
         throw new WebError(
@@ -943,7 +992,7 @@ export function mapFirecrawlResponse(payload) {
 export function createFirecrawlProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('firecrawl', id))
-  const base = (String(config.baseUrl ?? '').trim() || FIRECRAWL_BASE_URL).replace(/\/+$/, '')
+  const endpoints = providerEndpoints('firecrawl', config)
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
   const apiKeyOf = async () => {
@@ -959,7 +1008,7 @@ export function createFirecrawlProvider(config, credentials, { fetchFn = fetch }
     }
     let response
     try {
-      response = await fetchFn(`${base}${path}`, {
+      response = await fetchFn(endpoints[path], {
         method: 'POST',
         redirect: 'error',
         headers: {
@@ -1002,7 +1051,7 @@ export function createFirecrawlProvider(config, credentials, { fetchFn = fetch }
     async search(request, signal) {
       const query = String(request.query ?? '').trim()
       if (!query) return { sources: [], truncated: false }
-      const payload = await call('/v2/search', {
+      const payload = await call('search', {
         query,
         limit: Number(request.maxResults) > 0 ? Number(request.maxResults) : FIRECRAWL_DEFAULT_LIMIT,
         scrapeOptions: { formats: ['markdown'] },
@@ -1014,7 +1063,7 @@ export function createFirecrawlProvider(config, credentials, { fetchFn = fetch }
       if (!/^https?:\/\//i.test(url)) {
         throw new WebError(`Firecrawl fetch needs an http(s) URL, got ${JSON.stringify(url)}`, 'WEB_INVALID_URL')
       }
-      const payload = await call('/v2/scrape', { url, formats: ['markdown'] }, signal)
+      const payload = await call('fetch', { url, formats: ['markdown'] }, signal)
       const content = String(payload?.data?.markdown ?? '').trim()
       if (content === '') throw new WebError(`Firecrawl returned no markdown for ${url}.`, 'WEB_PROVIDER_ERROR')
       const finalUrl = String(payload?.data?.metadata?.url ?? payload?.data?.metadata?.sourceURL ?? url).trim() || url
@@ -1075,7 +1124,7 @@ export function mapBraveResponse(payload) {
 export function createBraveProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('brave', id))
-  const endpoint = String(config.baseUrl ?? '').trim() || BRAVE_SEARCH_URL
+  const { search: endpoint } = providerEndpoints('brave', config)
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
   return {
@@ -1169,7 +1218,7 @@ export function mapSerperResponse(payload) {
 export function createSerperProvider(config, credentials, { fetchFn = fetch } = {}) {
   const id = normalizeProviderId(config.id)
   const ref = credentialRef(config.credentialRef ?? makeCredentialRef('serper', id))
-  const endpoint = String(config.baseUrl ?? '').trim() || SERPER_SEARCH_URL
+  const { search: endpoint } = providerEndpoints('serper', config)
   const keyInConfig = String(config.apiKey ?? '').trim() !== ''
   const keyInEnv = String(process.env[config.credentialRef ?? ''] ?? '').trim() !== ''
   return {
@@ -1583,6 +1632,39 @@ export function countProvider(provider) {
   return wrapped
 }
 
+function endpointOverrides(type, provider) {
+  const defaults = defaultEndpointsByType[type]
+  if (!defaults) return {}
+  let urls
+  try { urls = providerEndpoints(type, provider) } catch { urls = defaults }
+  return Object.fromEntries(Object.keys(defaults).map(key => [key, urls[key] === defaults[key] ? '' : urls[key]]))
+}
+
+function updateEndpoints(type, provider, draft, confirmed) {
+  if (draft === undefined) return
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) throw invalidEndpoint()
+  const defaults = defaultEndpointsByType[type]
+  const endpoints = endpointOverrides(type, provider)
+  let changed = false
+  for (const [key, value] of Object.entries(draft)) {
+    if (key !== 'search' && key !== 'fetch') throw invalidEndpoint()
+    const url = checkedEndpoint(value)
+    if (!defaults[key]) {
+      if (url) throw invalidEndpoint()
+      continue
+    }
+    const next = url === defaults[key] ? '' : url
+    if (next && next !== endpoints[key]) changed = true
+    endpoints[key] = next
+  }
+  if (changed && confirmed !== true) {
+    throw Object.assign(new Error('Confirm custom endpoints before sending credentials'), { code: 'confirm-endpoints' })
+  }
+  // Legacy baseUrl and contents aliases have been expanded into the full URLs.
+  delete provider.baseUrl
+  provider.endpoints = endpoints
+}
+
 const PROVIDER_ID = /^[A-Za-z][A-Za-z0-9_-]{5,7}$/
 /** What the page may see of one provider: never the key itself. */
 function publicProvider(provider, index, keySet = false) {
@@ -1592,6 +1674,8 @@ function publicProvider(provider, index, keySet = false) {
     type: provider.type ?? 'exa',
     desc: provider.desc ?? '',
     model: provider.model ?? '',
+    endpoints: endpointOverrides(provider.type ?? 'exa', provider),
+    defaultEndpoints: defaultEndpointsByType[provider.type ?? 'exa'],
     enabled: provider.enabled !== false,
     // Either the credentials store holds it, or an older document still carries it.
     keySet: keySet || String(provider.apiKey ?? '').trim() !== '',
@@ -1757,6 +1841,7 @@ export function createProviderHandler(settings, credentials = null) {
           searchProvider: selectedSearchProvider(),
           ...aggregationSettings(),
           providerId: SEARCH_PROVIDER_ID,
+          defaultEndpointsByType,
           registered: runtimeState.registered,
           reason: runtimeState.reason,
           step: runtimeState.step,
@@ -1797,12 +1882,15 @@ export function createProviderHandler(settings, credentials = null) {
         const typeFetch = caps.fetch === true
         const apiKey = String(draft.apiKey ?? '').trim()
         if (apiKey === '') return json(response, 400, { error: 'an API key is required', code: 'key-required' })
+        const overrides = {}
+        updateEndpoints(type, overrides, draft.endpoints, body.confirmEndpoints)
         const id = generateProviderId(providers)
         const credentialRefOf = makeCredentialRef(type, id)
         // Without a credentials seam there is nowhere else to keep the key, so it
         // stays in the document rather than being lost.
         const stored = await storeKey(credentialRefOf, apiKey)
         providers.unshift({
+          ...overrides,
           id,
           type,
           desc: String(draft.desc ?? '').trim(),
@@ -1829,6 +1917,7 @@ export function createProviderHandler(settings, credentials = null) {
           useSearch: draft.useSearch !== false,
           useFetch: typeFetch === true && draft.useFetch !== false,
         }
+        updateEndpoints(existingType, next, draft.endpoints, body.confirmEndpoints)
         const apiKey = String(draft.apiKey ?? '').trim()
         // An empty key field means "keep the stored one", not "erase it"; a new one
         // goes to the credentials store, never into the configuration document.

@@ -15,11 +15,17 @@ This plugin turns provider choice into a list in Settings:
 - **search strategy** — by default `searchStrategy: fallback` walks the list until one
   provider answers. Set `searchStrategy: fanout` in the plugin config to send the same
   query to every available search-enabled entry (each may bill separately). Results
-  alternate in list order, skipping duplicate URLs, up to `maxResults` or 12 by default.
+  alternate in list order. The merged list respects the smaller of `fanoutMaxResults`
+  (default 12) and the caller's requested limit. `fanoutDeduplicate` defaults to true.
+  Edit these options in Web search → Fan-out and save the aggregation settings.
   `fanoutTimeoutMs` (default 8000) bounds the wait; successful results survive partial
   failures. Page retrieval still uses the ordered fallback list;
 - **separate permissions** — search only, page retrieval only, or both; a type with no
   page endpoint cannot be given that permission at all;
+- **custom endpoints** — expand Advanced when editing a provider. Set full HTTPS URLs
+  (HTTP only for loopback), without credentials, query strings or fragments. Only confirm
+  servers you trust with your API key and request data. Blank restores the default.
+  Jina appends a query or target path; DeepSeek also accepts the legacy `/v1/tools` base.
 - **keys in the standard place** — in the DSH credentials store, not in the
   configuration file;
 - **visibility** — per-provider counters for requests and errors, plus a self-test

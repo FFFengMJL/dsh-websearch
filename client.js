@@ -41,6 +41,12 @@ var en = {
   "fanout.limit": "Merged result limit (1\u2013100)",
   "fanout.dedup": "Deduplicate URLs",
   "fanout.save": "Save aggregation settings",
+  "endpoint.title": "Advanced \xB7 API endpoints",
+  "endpoint.help": "Blank uses the default. Use full HTTPS URLs (HTTP on loopback only), without credentials, query or fragment. Jina appends the query or target URL.",
+  "endpoint.search": "Search URL",
+  "endpoint.fetch": "Fetch URL",
+  "endpoint.reset": "Restore default URLs",
+  "endpoint.confirm": "I trust these custom URLs to receive my API key and request data.",
   "strategy.label": "Search strategy",
   "strategy.fallback": "Sequential (fallback)",
   "strategy.fanout": "Parallel (Fan-out)",
@@ -112,6 +118,12 @@ var ru = {
   "fanout.limit": "\u041B\u0438\u043C\u0438\u0442 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432 (1\u2013100)",
   "fanout.dedup": "\u0423\u0434\u0430\u043B\u044F\u0442\u044C \u0434\u0443\u0431\u043B\u0438\u043A\u0430\u0442\u044B URL",
   "fanout.save": "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u044B",
+  "endpoint.title": "\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \xB7 \u0430\u0434\u0440\u0435\u0441\u0430 API",
+  "endpoint.help": "\u041F\u0443\u0441\u0442\u043E\u0435 \u043F\u043E\u043B\u0435 \u2014 \u0430\u0434\u0440\u0435\u0441 \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E. \u041F\u043E\u043B\u043D\u044B\u0439 HTTPS URL (HTTP \u0442\u043E\u043B\u044C\u043A\u043E \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E), \u0431\u0435\u0437 \u043A\u043B\u044E\u0447\u0435\u0439, \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432 \u0438 \u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442\u0430. Jina \u0434\u043E\u0431\u0430\u0432\u043B\u044F\u0435\u0442 \u0437\u0430\u043F\u0440\u043E\u0441 \u0438\u043B\u0438 URL.",
+  "endpoint.search": "URL \u043F\u043E\u0438\u0441\u043A\u0430",
+  "endpoint.fetch": "URL \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438",
+  "endpoint.reset": "\u0412\u0435\u0440\u043D\u0443\u0442\u044C \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0435 \u0430\u0434\u0440\u0435\u0441\u0430",
+  "endpoint.confirm": "\u042F \u0434\u043E\u0432\u0435\u0440\u044F\u044E \u044D\u0442\u0438\u043C \u0430\u0434\u0440\u0435\u0441\u0430\u043C \u043A\u043B\u044E\u0447 API \u0438 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u043E\u0435 \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432.",
   "strategy.label": "\u0421\u0442\u0440\u0430\u0442\u0435\u0433\u0438\u044F \u043F\u043E\u0438\u0441\u043A\u0430",
   "strategy.fallback": "\u041F\u043E\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u043D\u043E",
   "strategy.fanout": "\u041F\u0430\u0440\u0430\u043B\u043B\u0435\u043B\u044C\u043D\u043E (Fan-out)",
@@ -183,6 +195,12 @@ var zh = {
   "fanout.limit": "\u805A\u5408\u7ED3\u679C\u4E0A\u9650\uFF081\u2013100 \u6761\uFF09",
   "fanout.dedup": "URL \u53BB\u91CD",
   "fanout.save": "\u4FDD\u5B58\u805A\u5408\u8BBE\u7F6E",
+  "endpoint.title": "\u9AD8\u7EA7\u8BBE\u7F6E \xB7 \u63A5\u53E3\u5730\u5740",
+  "endpoint.help": "\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4\u5730\u5740\u3002\u8BF7\u586B\u5199\u5B8C\u6574 HTTPS \u5730\u5740\uFF08\u672C\u673A\u53EF\u7528 HTTP\uFF09\uFF0C\u4E0D\u8981\u5305\u542B\u5BC6\u94A5\u3001\u67E5\u8BE2\u53C2\u6570\u6216\u7247\u6BB5\u3002Jina \u4F1A\u81EA\u52A8\u8FFD\u52A0\u67E5\u8BE2\u6216\u76EE\u6807\u7F51\u5740\u3002",
+  "endpoint.search": "\u641C\u7D22\u63A5\u53E3",
+  "endpoint.fetch": "\u6293\u53D6\u63A5\u53E3",
+  "endpoint.reset": "\u6062\u590D\u9ED8\u8BA4\u5730\u5740",
+  "endpoint.confirm": "\u6211\u4FE1\u4EFB\u4EE5\u4E0A\u81EA\u5B9A\u4E49\u5730\u5740\uFF0C\u5E76\u540C\u610F\u5411\u5176\u53D1\u9001 API \u5BC6\u94A5\u548C\u8BF7\u6C42\u5185\u5BB9\u3002",
   "strategy.label": "\u641C\u7D22\u7B56\u7565",
   "strategy.fallback": "\u987A\u5E8F\u641C\u7D22\uFF08\u5931\u8D25\u540E\u5207\u6362\uFF09",
   "strategy.fanout": "\u5E76\u53D1\u805A\u5408\uFF08Fan-out\uFF09",
@@ -482,8 +500,10 @@ function WebSearchPageInner(props) {
   const [active, setActive] = (0, import_react.useState)("");
   const [strategy, setStrategy] = (0, import_react.useState)(null);
   const [aggregation, setAggregation] = (0, import_react.useState)(null);
+  const [defaults, setDefaults] = (0, import_react.useState)({});
   const apply2 = (payload) => {
     if (Array.isArray(payload?.providers)) setProviders(payload.providers);
+    if (payload?.defaultEndpointsByType) setDefaults(payload.defaultEndpointsByType);
     if (payload?.fanoutTimeoutMs) setAggregation({ fanoutTimeoutMs: payload.fanoutTimeoutMs, fanoutMaxResults: payload.fanoutMaxResults, fanoutDeduplicate: payload.fanoutDeduplicate });
     if (["fanout", "fallback"].includes(payload?.searchStrategy)) setStrategy(payload.searchStrategy);
     if (typeof payload?.searchProvider === "string") setActive(payload.searchProvider);
@@ -508,7 +528,10 @@ function WebSearchPageInner(props) {
   const showingForm = editing || formType !== "";
   const hasStoredKey = editing && providers[selected].keySet === true;
   const canEnable = hasStoredKey || draft.apiKey.trim() !== "";
-  const canSubmit = !busy && formType !== "" && (editing || draft.apiKey.trim() !== "");
+  const endpointDefaults = defaults[formType];
+  const savedEndpoints = editing ? providers[selected].endpoints : null;
+  const needsConsent = Object.entries(draft.endpoints ?? {}).some(([key, url]) => url.trim() && url.trim() !== savedEndpoints?.[key]);
+  const canSubmit = !busy && formType !== "" && (editing || draft.apiKey.trim() !== "") && (!needsConsent || draft.confirmEndpoints);
   const selectRow = (index) => {
     if (busy) return;
     if (selected === index) {
@@ -522,6 +545,7 @@ function WebSearchPageInner(props) {
       type: provider?.type ?? "exa",
       desc: provider?.desc ?? "",
       model: provider?.model ?? "",
+      endpoints: provider.endpoints,
       apiKey: "",
       enabled: provider?.enabled !== false,
       useSearch: provider?.capabilities?.search !== false,
@@ -546,7 +570,12 @@ function WebSearchPageInner(props) {
       useFetch: draft.useFetch !== false,
       enabled: draft.enabled === true
     };
-    run(() => call("/providers", editing ? { action: "save", index: selected, draft: body } : { action: "add", draft: { ...body, type: formType } })).then(reset);
+    if (draft.endpoints) body.endpoints = draft.endpoints;
+    run(async () => {
+      const change = editing ? { action: "save", index: selected, draft: body } : { action: "add", draft: { ...body, type: formType } };
+      await call("/providers", { ...change, confirmEndpoints: draft.confirmEndpoints === true });
+      reset();
+    });
   };
   const testLine = (labelKey, part) => {
     if (part === void 0) return void 0;
@@ -745,6 +774,39 @@ function WebSearchPageInner(props) {
           placeholder: hasStoredKey ? t("form.secretStored") : t("form.secretNew"),
           onChange: (e) => setDraft({ ...draft, apiKey: e.target.value })
         })
+      ] }),
+      showingForm && endpointDefaults && (0, import_jsx_runtime.jsxs)("details", { children: [
+        (0, import_jsx_runtime.jsx)("summary", { style: { cursor: "pointer" }, children: t("endpoint.title") }),
+        (0, import_jsx_runtime.jsx)("p", { style: styles.helpText, children: t("endpoint.help") }),
+        ...Object.keys(endpointDefaults).map((key) => (0, import_jsx_runtime.jsxs)("label", { style: { display: "grid", gap: 4, marginBottom: 8 }, children: [
+          t(`endpoint.${key}`),
+          (0, import_jsx_runtime.jsx)("input", {
+            type: "url",
+            className: "dws-field",
+            autoComplete: "off",
+            spellCheck: false,
+            value: draft.endpoints?.[key] ?? "",
+            placeholder: endpointDefaults[key],
+            disabled: busy,
+            onChange: (e) => setDraft({ ...draft, confirmEndpoints: false, endpoints: { ...draft.endpoints, [key]: e.target.value } })
+          })
+        ] }, key)),
+        (0, import_jsx_runtime.jsx)("button", {
+          className: "dws-button",
+          disabled: busy,
+          children: t("endpoint.reset"),
+          onClick: () => setDraft({ ...draft, endpoints: { search: "", fetch: "" }, confirmEndpoints: false })
+        })
+      ] }, `${formType}-${selected}`),
+      needsConsent && (0, import_jsx_runtime.jsxs)("label", { style: styles.helpTextBright, children: [
+        (0, import_jsx_runtime.jsx)("input", {
+          type: "checkbox",
+          disabled: busy,
+          checked: draft.confirmEndpoints === true,
+          onChange: (e) => setDraft({ ...draft, confirmEndpoints: e.target.checked })
+        }),
+        " ",
+        t("endpoint.confirm")
       ] }),
       // Row 2: the switch, the model only where a model answers the search, and
       // what submits or drops the draft.

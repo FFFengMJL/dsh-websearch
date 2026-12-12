@@ -300,9 +300,11 @@ function WebSearchPageInner(props) {
   const [active, setActive] = useState('')
   const [strategy, setStrategy] = useState(null)
   const [aggregation, setAggregation] = useState(null)
+  const [defaults, setDefaults] = useState({})
 
   const apply = payload => {
     if (Array.isArray(payload?.providers)) setProviders(payload.providers)
+    if (payload?.defaultEndpointsByType) setDefaults(payload.defaultEndpointsByType)
     if (payload?.fanoutTimeoutMs) setAggregation({ fanoutTimeoutMs: payload.fanoutTimeoutMs, fanoutMaxResults: payload.fanoutMaxResults, fanoutDeduplicate: payload.fanoutDeduplicate })
     if (['fanout', 'fallback'].includes(payload?.searchStrategy)) setStrategy(payload.searchStrategy)
     if (typeof payload?.searchProvider === 'string') setActive(payload.searchProvider)
@@ -332,7 +334,10 @@ function WebSearchPageInner(props) {
   const showingForm = editing || formType !== ''
   const hasStoredKey = editing && providers[selected].keySet === true
   const canEnable = hasStoredKey || draft.apiKey.trim() !== ''
-  const canSubmit = !busy && formType !== '' && (editing || draft.apiKey.trim() !== '')
+  const endpointDefaults = defaults[formType]
+  const savedEndpoints = editing ? providers[selected].endpoints : null
+  const needsConsent = Object.entries(draft.endpoints ?? {}).some(([key, url]) => url.trim() && url.trim() !== savedEndpoints?.[key])
+  const canSubmit = !busy && formType !== '' && (editing || draft.apiKey.trim() !== '') && (!needsConsent || draft.confirmEndpoints)
 
   const selectRow = index => {
     if (busy) return
@@ -349,6 +354,7 @@ function WebSearchPageInner(props) {
       type: provider?.type ?? 'exa',
       desc: provider?.desc ?? '',
       model: provider?.model ?? '',
+      endpoints: provider.endpoints,
       apiKey: '',
       enabled: provider?.enabled !== false,
       useSearch: provider?.capabilities?.search !== false,
@@ -376,10 +382,13 @@ function WebSearchPageInner(props) {
       useFetch: draft.useFetch !== false,
       enabled: draft.enabled === true,
     }
-    run(() => call('/providers', editing
-      ? { action: 'save', index: selected, draft: body }
-      : { action: 'add', draft: { ...body, type: formType } }))
-      .then(reset)
+    if (draft.endpoints) body.endpoints = draft.endpoints
+    run(async () => {
+      const change = editing ? { action: 'save', index: selected, draft: body }
+        : { action: 'add', draft: { ...body, type: formType } }
+      await call('/providers', { ...change, confirmEndpoints: draft.confirmEndpoints === true })
+      reset()
+    })
   }
 
   /** One line describing a half of the self-test. */
@@ -597,6 +606,25 @@ function WebSearchPageInner(props) {
           placeholder: hasStoredKey ? t('form.secretStored') : t('form.secretNew'),
           onChange: e => setDraft({ ...draft, apiKey: e.target.value }),
         }),
+      ] }),
+      showingForm && endpointDefaults && jsxs('details', { children: [
+        jsx('summary', { style: { cursor: 'pointer' }, children: t('endpoint.title') }),
+        jsx('p', { style: styles.helpText, children: t('endpoint.help') }),
+        ...Object.keys(endpointDefaults).map(key => jsxs('label', { style: { display: 'grid', gap: 4, marginBottom: 8 }, children: [
+          t(`endpoint.${key}`),
+          jsx('input', { type: 'url', className: 'dws-field', autoComplete: 'off', spellCheck: false,
+            value: draft.endpoints?.[key] ?? '', placeholder: endpointDefaults[key], disabled: busy,
+            onChange: e => setDraft({ ...draft, confirmEndpoints: false, endpoints: { ...draft.endpoints, [key]: e.target.value } }),
+          }),
+        ] }, key)),
+        jsx('button', { className: 'dws-button', disabled: busy, children: t('endpoint.reset'),
+          onClick: () => setDraft({ ...draft, endpoints: { search: '', fetch: '' }, confirmEndpoints: false }),
+        }),
+      ] }, `${formType}-${selected}`),
+      needsConsent && jsxs('label', { style: styles.helpTextBright, children: [
+        jsx('input', { type: 'checkbox', disabled: busy, checked: draft.confirmEndpoints === true,
+          onChange: e => setDraft({ ...draft, confirmEndpoints: e.target.checked }),
+        }), ' ', t('endpoint.confirm'),
       ] }),
       // Row 2: the switch, the model only where a model answers the search, and
       // what submits or drops the draft.
