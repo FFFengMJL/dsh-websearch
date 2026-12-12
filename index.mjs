@@ -351,8 +351,7 @@ export function createDeepseekProvider(config, credentials, { fetchFn = fetch } 
       try {
         response = await fetchFn(fetchEndpoint, {
           method: 'POST',
-          // Page retrieval must follow redirects: sites answer with 301/302 to the
-          // canonical URL, and refusing them turned an ordinary page into an error.
+          // This follows API redirects, not redirects on the requested page.
           redirect: 'follow',
           headers: {
             authorization: `Bearer ${apiKey}`,
@@ -375,10 +374,8 @@ export function createDeepseekProvider(config, credentials, { fetchFn = fetch } 
       const raw = await response.text()
       const content = deepseekFetchText(raw)
       if (!content) throw new WebError(`DeepSeek returned no usable text for ${url}.`, 'WEB_PROVIDER_ERROR')
-      // `response.url` is the address after redirects, so the caller learns what
-      // page the text really came from.
-      const finalUrl = String(response.url ?? '').trim() || url
-      return { url: finalUrl, statusCode: 200, body: { kind: 'text', content }, truncated: false }
+      // `response.url` identifies the API endpoint, not the page fetched by DeepSeek.
+      return { url, statusCode: 200, body: { kind: 'text', content }, truncated: false }
     },
   }
 }

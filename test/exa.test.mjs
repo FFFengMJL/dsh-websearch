@@ -555,24 +555,32 @@ test('a type that cannot fetch never stores an enabled fetch permission', async 
   assert.equal(settings.state.providers[0].useFetch, false)
 })
 
-test('DeepSeek page retrieval follows redirects and reports the final URL', async () => {
-  const { createProvider } = await import('../index.mjs')
-  const seen = []
-  const provider = createProvider({ id: 'h-red01', type: 'deepseek', apiKey: 'k', enabled: true }, undefined, {
-    fetchFn: async (url, init) => {
-      seen.push({ url, redirect: init.redirect })
-      return {
-        ok: true, status: 200,
-        url: 'https://example.com/final',
-        text: async () => 'final page',
-      }
-    },
+for (const [name, endpoint, redirectedTo] of [
+  ['default endpoint', undefined],
+  ['custom endpoint', 'https://proxy.example/fetch'],
+  ['API redirect', 'https://proxy.example/fetch', 'https://proxy.example/v2/fetch'],
+]) {
+  test(`DeepSeek fetch preserves the requested page URL (${name})`, async () => {
+    const { createProvider } = await import('../index.mjs')
+    const url = 'https://example.com/article?id=42'
+    const provider = createProvider({
+      id: 'h-red01', type: 'deepseek', apiKey: 'k', enabled: true, endpoints: { fetch: endpoint },
+    }, undefined, {
+      fetchFn: async (apiUrl, init) => {
+        assert.equal(apiUrl, endpoint ?? 'https://api.deepseek.com/v1/tools/fetch')
+        assert.equal(init.redirect, 'follow')
+        assert.deepEqual(JSON.parse(init.body), { url })
+        return {
+          ok: true, status: 200, url: redirectedTo ?? apiUrl,
+          text: async () => JSON.stringify({ title: 'Article', content: '# Article' }),
+        }
+      },
+    })
+    const result = await provider.fetch({ url })
+    assert.equal(result.url, url)
+    assert.deepEqual(result.body, { kind: 'text', content: '# Article' })
   })
-  const result = await provider.fetch({ url: 'http://example.com/start' })
-  assert.equal(seen[0].redirect, 'follow')
-  assert.equal(result.url, 'https://example.com/final')
-  assert.equal(result.body.kind, 'text')
-})
+}
 
 test('Jina searches and retrieves through its two endpoints', async () => {
   const { createProvider } = await import('../index.mjs')
