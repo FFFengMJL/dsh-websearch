@@ -37,6 +37,10 @@ var NS = "dsh-websearch";
 var en = {
   "nav.title": "Web search",
   "help.list": "Add providers below. Order sets priority for search and page retrieval.",
+  "fanout.wait": "Wait time (1\u201360 seconds)",
+  "fanout.limit": "Merged result limit (1\u2013100)",
+  "fanout.dedup": "Deduplicate URLs",
+  "fanout.save": "Save aggregation settings",
   "strategy.label": "Search strategy",
   "strategy.fallback": "Sequential (fallback)",
   "strategy.fanout": "Parallel (Fan-out)",
@@ -104,6 +108,10 @@ var en = {
 var ru = {
   "nav.title": "\u0412\u0435\u0431-\u043F\u043E\u0438\u0441\u043A",
   "help.list": "\u0414\u043E\u0431\u0430\u0432\u044C\u0442\u0435 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u043E\u0432 \u043D\u0438\u0436\u0435 \u0432 \u043F\u043E\u0440\u044F\u0434\u043A\u0435 \u043F\u0440\u0438\u043E\u0440\u0438\u0442\u0435\u0442\u0430.",
+  "fanout.wait": "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 (1\u201360 \u0441)",
+  "fanout.limit": "\u041B\u0438\u043C\u0438\u0442 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432 (1\u2013100)",
+  "fanout.dedup": "\u0423\u0434\u0430\u043B\u044F\u0442\u044C \u0434\u0443\u0431\u043B\u0438\u043A\u0430\u0442\u044B URL",
+  "fanout.save": "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u044B",
   "strategy.label": "\u0421\u0442\u0440\u0430\u0442\u0435\u0433\u0438\u044F \u043F\u043E\u0438\u0441\u043A\u0430",
   "strategy.fallback": "\u041F\u043E\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u043D\u043E",
   "strategy.fanout": "\u041F\u0430\u0440\u0430\u043B\u043B\u0435\u043B\u044C\u043D\u043E (Fan-out)",
@@ -171,6 +179,10 @@ var ru = {
 var zh = {
   "nav.title": "\u7F51\u7EDC\u641C\u7D22",
   "help.list": "\u5728\u4E0B\u65B9\u6DFB\u52A0\u670D\u52A1\u5546\uFF0C\u5217\u8868\u987A\u5E8F\u51B3\u5B9A\u641C\u7D22\u548C\u6293\u53D6\u7684\u4F18\u5148\u7EA7\u3002",
+  "fanout.wait": "\u805A\u5408\u7B49\u5F85\u65F6\u95F4\uFF081\u201360 \u79D2\uFF09",
+  "fanout.limit": "\u805A\u5408\u7ED3\u679C\u4E0A\u9650\uFF081\u2013100 \u6761\uFF09",
+  "fanout.dedup": "URL \u53BB\u91CD",
+  "fanout.save": "\u4FDD\u5B58\u805A\u5408\u8BBE\u7F6E",
   "strategy.label": "\u641C\u7D22\u7B56\u7565",
   "strategy.fallback": "\u987A\u5E8F\u641C\u7D22\uFF08\u5931\u8D25\u540E\u5207\u6362\uFF09",
   "strategy.fanout": "\u5E76\u53D1\u805A\u5408\uFF08Fan-out\uFF09",
@@ -420,6 +432,43 @@ var uiLanguage = (t) => {
   if (title === "\u7F51\u7EDC\u641C\u7D22") return "zh";
   return "en";
 };
+function FanoutSettings({ t, options, busy, save }) {
+  const [seconds, setSeconds] = (0, import_react.useState)(String(options.fanoutTimeoutMs / 1e3));
+  const [limit, setLimit] = (0, import_react.useState)(String(options.fanoutMaxResults));
+  const [dedup, setDedup] = (0, import_react.useState)(options.fanoutDeduplicate);
+  const timeout = Math.round(Number(seconds) * 1e3);
+  const changed = timeout !== options.fanoutTimeoutMs || Number(limit) !== options.fanoutMaxResults || dedup !== options.fanoutDeduplicate;
+  const field = (label, value, update, max, step) => (0, import_jsx_runtime.jsxs)("label", { style: styles.statusRow, children: [
+    label,
+    (0, import_jsx_runtime.jsx)("input", {
+      className: "dws-field",
+      type: "number",
+      required: true,
+      min: 1,
+      max,
+      step,
+      style: { width: 90 },
+      disabled: busy,
+      value,
+      onChange: (e) => update(e.target.value)
+    })
+  ] });
+  return (0, import_jsx_runtime.jsxs)("form", {
+    style: { display: "flex", flexDirection: "column", gap: 8 },
+    onSubmit: (e) => {
+      e.preventDefault();
+      if (!busy && changed) save({ action: "fanout", fanoutTimeoutMs: timeout, fanoutMaxResults: Number(limit), fanoutDeduplicate: dedup });
+    },
+    children: [
+      field(t("fanout.wait"), seconds, setSeconds, 60, 1e-3),
+      field(t("fanout.limit"), limit, setLimit, 100, 1),
+      (0, import_jsx_runtime.jsxs)("div", { style: styles.statusRow, children: [
+        (0, import_jsx_runtime.jsxs)("label", { children: [(0, import_jsx_runtime.jsx)("input", { type: "checkbox", disabled: busy, checked: dedup, onChange: (e) => setDedup(e.target.checked) }), " ", t("fanout.dedup")] }),
+        (0, import_jsx_runtime.jsx)("button", { className: "dws-button", type: "submit", disabled: busy || !changed, children: t("fanout.save") })
+      ] })
+    ]
+  });
+}
 function WebSearchPageInner(props) {
   const t = typeof props?.t === "function" ? props.t : (key) => key;
   const [providers, setProviders] = (0, import_react.useState)([]);
@@ -432,8 +481,10 @@ function WebSearchPageInner(props) {
   const [loading, setLoading] = (0, import_react.useState)(true);
   const [active, setActive] = (0, import_react.useState)("");
   const [strategy, setStrategy] = (0, import_react.useState)(null);
+  const [aggregation, setAggregation] = (0, import_react.useState)(null);
   const apply2 = (payload) => {
     if (Array.isArray(payload?.providers)) setProviders(payload.providers);
+    if (payload?.fanoutTimeoutMs) setAggregation({ fanoutTimeoutMs: payload.fanoutTimeoutMs, fanoutMaxResults: payload.fanoutMaxResults, fanoutDeduplicate: payload.fanoutDeduplicate });
     if (["fanout", "fallback"].includes(payload?.searchStrategy)) setStrategy(payload.searchStrategy);
     if (typeof payload?.searchProvider === "string") setActive(payload.searchProvider);
   };
@@ -655,7 +706,13 @@ function WebSearchPageInner(props) {
               ]
             })
           ] }),
-          (0, import_jsx_runtime.jsx)("p", { style: styles.helpText, children: t("strategy.help") })
+          (0, import_jsx_runtime.jsx)("p", { style: styles.helpText, children: t("strategy.help") }),
+          strategy === "fanout" && aggregation && (0, import_jsx_runtime.jsx)(FanoutSettings, {
+            t,
+            busy,
+            options: aggregation,
+            save: (body) => run(() => call("/providers", body))
+          }, JSON.stringify(aggregation))
         ]
       }) })
     ] }),

@@ -93,7 +93,9 @@ const ProviderConfigSchema = z.object({
 
 export const Config = z.object({
   searchStrategy: z.union(['fallback', 'fanout']).default('fallback').volatile(),
-  fanoutTimeoutMs: z.number().step(1).min(1000).max(60000).default(8000),
+  fanoutTimeoutMs: z.number().step(1).min(1000).max(60000).default(8000).volatile(),
+  fanoutMaxResults: z.number().step(1).min(1).max(100).default(12).volatile(),
+  fanoutDeduplicate: z.boolean().default(true).volatile(),
   providers: z.array(ProviderConfigSchema).default([]).volatile(),
 })
 
@@ -1253,7 +1255,7 @@ export function createProvider(config, credentials, options) {
 }
 
 // A single deadline bounds the whole fan-out, even for clients ignoring abort.
-async function fanoutSearch(providers, request, signal, timeoutMs, deduplicate) {
+async function fanoutSearch(providers, request, signal, timeoutMs, deduplicate, limit) {
   const aborted = () => new WebError('Search aborted', 'WEB_ABORTED')
   if (signal?.aborted) throw aborted()
   const active = providers.filter(p => p.enabled !== false && p.useSearch !== false && p.available())
@@ -1278,7 +1280,6 @@ async function fanoutSearch(providers, request, signal, timeoutMs, deduplicate) 
     // Take one result per provider per round, independent of response timing.
     const sources = []
     const seen = new Set()
-    const limit = request.maxResults ?? 12
     const longest = Math.max(...results.map(result => result.sources.length))
     for (let rank = 0; rank < longest; rank++) {
       for (const result of results) {
@@ -1300,7 +1301,9 @@ async function fanoutSearch(providers, request, signal, timeoutMs, deduplicate) 
   }
 }
 
-export function createSearchAggregator(source, { deduplicate = true, searchStrategy = 'fallback', fanoutTimeoutMs = 8000 } = {}) {
+const current = value => value?.get?.() ?? value
+
+export function createSearchAggregator(source, { deduplicate = true, searchStrategy = 'fallback', fanoutTimeoutMs = 8000, fanoutMaxResults = 12, fanoutDeduplicate = deduplicate } = {}) {
   // `source` may be a function: the provider list and its order are configuration,
   // so they are read per call rather than captured when the plugin starts.
   const read = typeof source === 'function' ? source : () => source
@@ -1308,8 +1311,10 @@ export function createSearchAggregator(source, { deduplicate = true, searchStrat
     id: 'dsh-websearch',
     available: () => read().some(provider => provider.enabled !== false && provider.available()),
     async search(request, signal) {
-      const strategy = searchStrategy?.get?.() ?? searchStrategy
-      if (strategy === 'fanout') return fanoutSearch(read(), request, signal, fanoutTimeoutMs, deduplicate)
+      if (current(searchStrategy) === 'fanout') {
+        const limit = Math.min(request.maxResults ?? Infinity, current(fanoutMaxResults))
+        return fanoutSearch(read(), request, signal, current(fanoutTimeoutMs), current(fanoutDeduplicate), limit)
+      }
       let firstError
       const seen = new Set()
       for (const provider of read()) {
@@ -1661,6 +1666,15 @@ export function createProviderHandler(settings, credentials = null) {
     return Array.isArray(value?.providers) ? value.providers.map(provider => ({ ...provider })) : []
   }
   const write = providers => settings.update(SETTINGS_NAMESPACE, { providers })
+  const aggregationSettings = () => {
+    const value = settings.describe().find(entry => String(entry.ns) === SETTINGS_NAMESPACE)?.value ?? {}
+    return {
+      searchStrategy: value.searchStrategy ?? 'fallback',
+      fanoutTimeoutMs: value.fanoutTimeoutMs ?? 8000,
+      fanoutMaxResults: value.fanoutMaxResults ?? 12,
+      fanoutDeduplicate: value.fanoutDeduplicate ?? true,
+    }
+  }
   /** Whether a credential reference already holds a value. */
   const keyConfigured = async ref => {
     if (String(ref) === '') return false
@@ -1741,7 +1755,7 @@ export function createProviderHandler(settings, credentials = null) {
         return json(response, 200, {
           providers: view,
           searchProvider: selectedSearchProvider(),
-          searchStrategy: settings.describe().find(entry => String(entry.ns) === SETTINGS_NAMESPACE)?.value?.searchStrategy ?? 'fallback',
+          ...aggregationSettings(),
           providerId: SEARCH_PROVIDER_ID,
           registered: runtimeState.registered,
           reason: runtimeState.reason,
@@ -1755,6 +1769,16 @@ export function createProviderHandler(settings, credentials = null) {
       const providers = read()
       const action = String(body.action ?? '')
 
+      if (action === 'fanout') {
+        const { fanoutTimeoutMs, fanoutMaxResults, fanoutDeduplicate } = body
+        if (!Number.isInteger(fanoutTimeoutMs) || fanoutTimeoutMs < 1000 || fanoutTimeoutMs > 60000
+          || !Number.isInteger(fanoutMaxResults) || fanoutMaxResults < 1 || fanoutMaxResults > 100
+          || typeof fanoutDeduplicate !== 'boolean') {
+          return json(response, 400, { error: 'Invalid aggregation settings' })
+        }
+        await settings.update(SETTINGS_NAMESPACE, { fanoutTimeoutMs, fanoutMaxResults, fanoutDeduplicate })
+        return json(response, 200, aggregationSettings())
+      }
       if (action === 'strategy') {
         const { searchStrategy } = body
         if (searchStrategy !== 'fallback' && searchStrategy !== 'fanout') {
@@ -2034,6 +2058,8 @@ export function apply(ctx, config = {}) {
         dispose = scoped.web.registerSearchProvider(createSearchAggregator(liveProviders, {
           searchStrategy: config.searchStrategy,
           fanoutTimeoutMs: config.fanoutTimeoutMs,
+          fanoutMaxResults: config.fanoutMaxResults,
+          fanoutDeduplicate: config.fanoutDeduplicate,
         }))
       } catch (error) {
         runtimeState.registered = false

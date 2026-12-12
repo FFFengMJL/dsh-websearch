@@ -99,6 +99,23 @@ function callHandler(handler, {
   return handler(request, response).then(() => response)
 }
 
+test('aggregation settings reject invalid input without writing providers', async () => {
+  const { createProviderHandler } = await import('../index.mjs')
+  const state = { providers: [], searchStrategy: 'fanout' }
+  const handler = createProviderHandler({ describe: () => [{ ns: 'dsh-websearch', value: state }],
+    update: async (_, patch) => { assert.ok(!('providers' in patch)); Object.assign(state, patch) } })
+  const body = { action: 'fanout', fanoutTimeoutMs: 12000, fanoutMaxResults: 17, fanoutDeduplicate: false }
+  for (const invalid of [{ fanoutTimeoutMs: 999 }, { fanoutMaxResults: 101 }, { fanoutDeduplicate: 'false' }]) {
+    assert.equal((await callHandler(handler, { body: { ...body, ...invalid } })).status, 400)
+  }
+  assert.equal(state.fanoutTimeoutMs, undefined)
+  assert.equal((await callHandler(handler, { body })).status, 200)
+  const { payload } = await callHandler(handler, { method: 'GET', url: '/__ws/state' })
+  assert.equal(payload.fanoutDeduplicate, false)
+  assert.equal(payload.fanoutMaxResults, 17)
+  assert.equal(payload.fanoutTimeoutMs, 12000)
+})
+
 test('strategy changes persist independently and affect the next search', async () => {
   const { createProviderHandler, createSearchAggregator } = await import('../index.mjs')
   const state = { providers: [], searchStrategy: 'fanout' }

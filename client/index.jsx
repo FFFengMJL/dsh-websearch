@@ -259,6 +259,33 @@ const uiLanguage = t => {
   return 'en'
 }
 
+function FanoutSettings({ t, options, busy, save }) {
+  const [seconds, setSeconds] = useState(String(options.fanoutTimeoutMs / 1000))
+  const [limit, setLimit] = useState(String(options.fanoutMaxResults))
+  const [dedup, setDedup] = useState(options.fanoutDeduplicate)
+  const timeout = Math.round(Number(seconds) * 1000)
+  const changed = timeout !== options.fanoutTimeoutMs || Number(limit) !== options.fanoutMaxResults || dedup !== options.fanoutDeduplicate
+  const field = (label, value, update, max, step) => jsxs('label', { style: styles.statusRow, children: [
+    label, jsx('input', { className: 'dws-field', type: 'number', required: true, min: 1, max, step,
+      style: { width: 90 }, disabled: busy, value, onChange: e => update(e.target.value) }),
+  ] })
+  return jsxs('form', {
+    style: { display: 'flex', flexDirection: 'column', gap: 8 },
+    onSubmit: e => {
+      e.preventDefault()
+      if (!busy && changed) save({ action: 'fanout', fanoutTimeoutMs: timeout, fanoutMaxResults: Number(limit), fanoutDeduplicate: dedup })
+    },
+    children: [
+      field(t('fanout.wait'), seconds, setSeconds, 60, 0.001),
+      field(t('fanout.limit'), limit, setLimit, 100, 1),
+      jsxs('div', { style: styles.statusRow, children: [
+        jsxs('label', { children: [jsx('input', { type: 'checkbox', disabled: busy, checked: dedup, onChange: e => setDedup(e.target.checked) }), ' ', t('fanout.dedup')] }),
+        jsx('button', { className: 'dws-button', type: 'submit', disabled: busy || !changed, children: t('fanout.save') }),
+      ] }),
+    ],
+  })
+}
+
 function WebSearchPageInner(props) {
   const t = typeof props?.t === 'function' ? props.t : key => key
   const [providers, setProviders] = useState([])
@@ -272,9 +299,11 @@ function WebSearchPageInner(props) {
   const [loading, setLoading] = useState(true)
   const [active, setActive] = useState('')
   const [strategy, setStrategy] = useState(null)
+  const [aggregation, setAggregation] = useState(null)
 
   const apply = payload => {
     if (Array.isArray(payload?.providers)) setProviders(payload.providers)
+    if (payload?.fanoutTimeoutMs) setAggregation({ fanoutTimeoutMs: payload.fanoutTimeoutMs, fanoutMaxResults: payload.fanoutMaxResults, fanoutDeduplicate: payload.fanoutDeduplicate })
     if (['fanout', 'fallback'].includes(payload?.searchStrategy)) setStrategy(payload.searchStrategy)
     if (typeof payload?.searchProvider === 'string') setActive(payload.searchProvider)
   }
@@ -539,6 +568,9 @@ function WebSearchPageInner(props) {
             }),
           ] }),
           jsx('p', { style: styles.helpText, children: t('strategy.help') }),
+          strategy === 'fanout' && aggregation && jsx(FanoutSettings, {
+            t, busy, options: aggregation, save: body => run(() => call('/providers', body)),
+          }, JSON.stringify(aggregation)),
         ],
       }) }),
     ] }),

@@ -10,6 +10,10 @@ export const NS = 'dsh-websearch'
 export const en = {
   'nav.title': 'Web search',
   'help.list': 'Add providers below. Order sets priority for search and page retrieval.',
+  'fanout.wait': 'Wait time (1–60 seconds)',
+  'fanout.limit': 'Merged result limit (1–100)',
+  'fanout.dedup': 'Deduplicate URLs',
+  'fanout.save': 'Save aggregation settings',
   'strategy.label': 'Search strategy',
   'strategy.fallback': 'Sequential (fallback)',
   'strategy.fanout': 'Parallel (Fan-out)',
@@ -78,6 +82,10 @@ export const en = {
 export const ru = {
   'nav.title': 'Веб-поиск',
   'help.list': 'Добавьте провайдеров ниже в порядке приоритета.',
+  'fanout.wait': 'Ожидание (1–60 с)',
+  'fanout.limit': 'Лимит результатов (1–100)',
+  'fanout.dedup': 'Удалять дубликаты URL',
+  'fanout.save': 'Сохранить параметры',
   'strategy.label': 'Стратегия поиска',
   'strategy.fallback': 'Последовательно',
   'strategy.fanout': 'Параллельно (Fan-out)',
@@ -146,6 +154,10 @@ export const ru = {
 export const zh = {
   'nav.title': '网络搜索',
   'help.list': '在下方添加服务商，列表顺序决定搜索和抓取的优先级。',
+  'fanout.wait': '聚合等待时间（1–60 秒）',
+  'fanout.limit': '聚合结果上限（1–100 条）',
+  'fanout.dedup': 'URL 去重',
+  'fanout.save': '保存聚合设置',
   'strategy.label': '搜索策略',
   'strategy.fallback': '顺序搜索（失败后切换）',
   'strategy.fanout': '并发聚合（Fan-out）',

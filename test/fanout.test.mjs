@@ -58,6 +58,16 @@ test('all failures preserve first configured error; no eligible backend is unava
   await assert.rejects(fanout([]).search(request), { code: 'WEB_PROVIDER_UNAVAILABLE' })
 })
 
+test('live aggregation limit and deduplication respect smaller caller limits', async () => {
+  let dedup = false
+  const options = { searchStrategy: 'fanout', fanoutMaxResults: { get: () => 2 }, fanoutDeduplicate: { get: () => dedup } }
+  const live = createSearchAggregator([backend(() => result('a', 'a', 'b', 'c'))], options)
+  assert.deepEqual(await live.search(request), { ...result('a', 'a'), truncated: true })
+  dedup = true
+  assert.deepEqual(await live.search({ ...request, maxResults: 30 }), { ...result('a', 'b'), truncated: true })
+  assert.deepEqual(await live.search({ ...request, maxResults: 1 }), { ...result('a'), truncated: true })
+})
+
 test('schema defaults to fallback and accepts fanout', () => {
   assert.equal(Config({}).searchStrategy.get(), 'fallback')
   assert.equal(Config({ searchStrategy: 'fanout' }).searchStrategy.get(), 'fanout')
