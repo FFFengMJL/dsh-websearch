@@ -1,7 +1,15 @@
 # @dr-co/dsh-websearch
 
-[![ci](https://github.com/unera/dsh-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/unera/dsh-websearch/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@dr-co/dsh-websearch)](https://www.npmjs.com/package/@dr-co/dsh-websearch)
+[![ci](https://github.com/FFFengMJL/dsh-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/FFFengMJL/dsh-websearch/actions/workflows/ci.yml)
+
+This fork of [unera/dsh-websearch](https://github.com/unera/dsh-websearch) is maintained
+independently. We review upstream changes as needed rather than routinely syncing.
+The npm package under `@dr-co` belongs to upstream. This fork keeps the package
+identity for existing profiles but distributes tarballs only, not npm releases.
+
+Development targets DSH 0.4.x starting at `0.4.0-rc.1`. DSH's version check accepts
+later 0.4.x prereleases and stable releases, but not 0.5.x prereleases. The previous
+0.2 and 0.3 ranges remain declared for existing installations.
 
 ## Why?
 
@@ -100,9 +108,27 @@ For the aggregator to be used, `web.searchProvider` and `web.fetchProvider` must
 
 ## Install
 
+Download the `.tgz` and its `.sha256` file from a published
+[GitHub Release](https://github.com/FFFengMJL/dsh-websearch/releases), not the
+automatic source archives. In the download directory, set the release version
+without the `v` prefix:
+
 ```sh
+version=0.4.0
+sha256sum -c "dr-co-dsh-websearch-$version.tgz.sha256" &&
+  dsh plugin --profile web add "./dr-co-dsh-websearch-$version.tgz"
+```
+
+Alternatively, build from a local clone with Node.js 22 or 24:
+
+```sh
+git clone https://github.com/FFFengMJL/dsh-websearch.git
+cd dsh-websearch
+npm install --no-package-lock
+npm test
+npm run build
 npm pack
-dsh plugin --profile web add ./dr-co-dsh-websearch-<version>.tgz
+dsh plugin --profile web add "./dr-co-dsh-websearch-$(node -p 'require("./package.json").version').tgz"
 ```
 
 ## Tests
@@ -119,6 +145,7 @@ asserted as classified errors.
 
 `.github/workflows/ci.yml` runs the tests on Node 22 and 24, rebuilds the client
 bundle and fails if the committed `client.js` drifts from the sources, checks the
-tarball contents and the manifest. `.github/workflows/release.yml` publishes to npm
-with provenance when a `v*` tag is pushed, after verifying that the tag matches
-`package.json`.
+tarball contents and the manifest. Pushing a `v<version>` tag matching `package.json`
+runs the same CI checks and creates a draft GitHub Release with the installable
+`.tgz` and its SHA-256 checksum. Review the notes and verify the downloaded assets
+before publishing the draft manually. No npm token is required.

@@ -6,24 +6,24 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  publish:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: verify
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Install
-        run: npm install --no-package-lock
-
-      - name: Tests
-        run: npm test
 
       - name: Tag matches the manifest
         run: |
@@ -33,9 +33,18 @@ jobs:
             exit 1
           fi
 
-      # A granular token with publish rights on @dr-co and 2FA bypass; provenance
-      # comes from the OIDC token, so no long-lived credential is embedded.
-      - name: Publish
-        run: npm publish --access public --provenance
+      # CI verified the checked-in client bundle on both supported Node versions.
+      - name: Pack and verify checksum
+        run: |
+          asset=$(npm pack --ignore-scripts --silent)
+          sha256sum "$asset" > "$asset.sha256"
+          sha256sum -c "$asset.sha256"
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+
+      - name: Create draft GitHub Release
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ASSET" "$ASSET.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
+            --title "dsh-websearch $GITHUB_REF_NAME"
